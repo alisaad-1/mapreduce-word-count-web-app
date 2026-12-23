@@ -11,6 +11,22 @@ No third-party Python packages are required.
 
 ## Run the app
 
+### With Docker
+
+1. Install and start Docker Desktop.
+2. From the project folder, run:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+4. Stop the app with `Ctrl+C`, or run `docker compose down` in another terminal.
+
+The Compose service runs the web app in a container and keeps data files and results in the local `data/` folder. The worker pool uses parallel Python processes inside that container.
+
+### Without Docker
+
 1. Open a terminal in the project folder.
 2. Start the server:
 
@@ -57,4 +73,4 @@ The benchmark reads the dataset several times: once for the sequential correctne
 3. **Shuffle and Reduce:** The coordinator combines counts for matching words.
 4. **Display:** The web page shows progress, frequent words, and downloadable results.
 
-Workers run as local processes on one machine; this is a teaching implementation, not a distributed Hadoop cluster.
+Workers run as local processes on one machine, including when the app runs in Docker; this is a teaching implementation, not a multi-container Hadoop cluster.
