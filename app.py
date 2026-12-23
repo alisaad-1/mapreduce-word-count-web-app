@@ -1,6 +1,6 @@
 """A small, dependency-free MapReduce word-count teaching app."""
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -9,7 +9,8 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -50,6 +51,10 @@ def chunks(path):
 
 
 def count_file(path, workers, progress=None):
+    worker_urls = [value.strip().rstrip("/") for value in os.environ.get("WORKER_URLS", "").split(",") if value.strip()]
+    if worker_urls:
+        return count_file_remote(path, worker_urls[:workers], progress)
+
     totals = Counter()
     completed = submitted = retries = 0
     pending = {}
@@ -77,6 +82,48 @@ def count_file(path, workers, progress=None):
         while pending:
             collect_one()
     return totals, submitted, completed, retries
+
+
+def count_file_remote(path, worker_urls, progress=None):
+    totals = Counter()
+    completed = submitted = retries = 0
+    pending = {}
+    with ThreadPoolExecutor(max_workers=len(worker_urls)) as pool:
+        def submit(text, worker_index, attempts):
+            future = pool.submit(count_remote_chunk, text, worker_urls[worker_index])
+            pending[future] = (text, worker_index, attempts)
+
+        def collect_one():
+            nonlocal completed, retries
+            future = next(as_completed(pending))
+            text, worker_index, attempts = pending.pop(future)
+            try:
+                totals.update(future.result())
+                completed += 1
+            except Exception:
+                if attempts >= 2:
+                    raise RuntimeError("Worker task failed after two retries")
+                retries += 1
+                submit(text, (worker_index + 1) % len(worker_urls), attempts + 1)
+            if progress:
+                progress(completed, submitted, retries)
+
+        for piece in chunks(path):
+            submit(piece, submitted % len(worker_urls), 0)
+            submitted += 1
+            if len(pending) >= len(worker_urls) * 2:
+                collect_one()
+        while pending:
+            collect_one()
+    return totals, submitted, completed, retries
+
+
+def count_remote_chunk(text, worker_url):
+    payload = json.dumps({"text": text}).encode("utf-8")
+    request = Request(worker_url + "/count", data=payload,
+                      headers={"Content-Type": "application/json"}, method="POST")
+    with urlopen(request, timeout=180) as response:
+        return json.loads(response.read())
 
 
 def count_file_serial(path):

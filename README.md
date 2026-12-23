@@ -23,7 +23,7 @@ No third-party Python packages are required.
 3. Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 4. Stop the app with `Ctrl+C`, or run `docker compose down` in another terminal.
 
-The Compose service runs the web app in a container and keeps data files and results in the local `data/` folder. The worker pool uses parallel Python processes inside that container.
+Compose starts one coordinator/web container and four independent worker containers. The coordinator sends each text chunk to a worker over the private Compose network, retries failed chunks, and combines the returned counts. Data files and results stay in the local `data/` folder. The comparison button uses 1, 2, or 4 worker containers.
 
 ### Without Docker
 
@@ -55,7 +55,7 @@ The app also has a button to create a simpler 500 MB sample from the interface.
 
 - Uploads large files in 4 MB browser requests.
 - Reads input incrementally and moves chunk boundaries to whitespace so words are not split.
-- Runs Map work in a configurable pool of worker processes.
+- Runs Map work in worker processes locally or in separate worker containers with Docker Compose.
 - Combines counts in the coordinator (Shuffle and Reduce).
 - Retries a failed chunk up to two times.
 - Shows job progress, top words, a chart, and a downloadable CSV.
@@ -73,4 +73,4 @@ The benchmark reads the dataset several times: once for the sequential correctne
 3. **Shuffle and Reduce:** The coordinator combines counts for matching words.
 4. **Display:** The web page shows progress, frequent words, and downloadable results.
 
-Workers run as local processes on one machine, including when the app runs in Docker; this is a teaching implementation, not a multi-container Hadoop cluster.
+With Docker Compose, `worker_server.py` runs the Map workers in separate containers. Without Docker, the app uses a local process pool instead. Both modes run on one machine and share its resources; this is a teaching implementation, not a Hadoop cluster.

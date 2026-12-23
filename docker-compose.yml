@@ -6,6 +6,28 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 8000
+      WORKER_URLS: http://worker-1:8001,http://worker-2:8001,http://worker-3:8001,http://worker-4:8001
     volumes:
       - ./data:/app/data
+    depends_on:
+      - worker-1
+      - worker-2
+      - worker-3
+      - worker-4
     restart: unless-stopped
+
+  worker-1: &worker
+    build: .
+    command: ["python", "worker_server.py"]
+    environment:
+      PORT: 8001
+    restart: unless-stopped
+
+  worker-2:
+    <<: *worker
+
+  worker-3:
+    <<: *worker
+
+  worker-4:
+    <<: *worker

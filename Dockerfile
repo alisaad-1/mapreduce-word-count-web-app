@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
-COPY app.py make_dataset.py ./
+COPY app.py make_dataset.py worker_server.py ./
 
 ENV HOST=0.0.0.0 \
     PORT=8000 \
